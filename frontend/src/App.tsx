@@ -1,3 +1,5 @@
+import { canManageUsers, useAuth } from './auth/AuthContext';
+import { AdminUsersView } from './components/views/AdminUsersView';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Construction,
@@ -200,8 +202,11 @@ interface TaladroSummary {
 const API_BASE = import.meta.env.VITE_API_BASE || "";
 
 export default function App() {
+  const { user } = useAuth();
+  const canManage = canManageUsers(user);
   const [currentView, setCurrentView] = useState<string>(() => {
-    return localStorage.getItem('geolog_active_view') || 'dashboard';
+    const savedView = localStorage.getItem('geolog_active_view') || 'dashboard';
+    return savedView === 'admin_usuarios' && !canManage ? 'dashboard' : savedView;
   });
   const [taladros, setTaladros] = useState<TaladroSummary[]>([]);
   const [activeTaladro, setActiveTaladro] = useState<Taladro | null>(() => {
@@ -225,7 +230,7 @@ export default function App() {
   });
 
   // Theme and UI States
-  const [darkMode, setDarkMode] = useState<boolean>(true);
+  const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem('gema_logueo_theme') !== 'light');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
   const [showCatalogsModal, setShowCatalogsModal] = useState<boolean>(false);
@@ -412,6 +417,7 @@ export default function App() {
   // Initialize Dark Mode Class
   useEffect(() => {
     const root = window.document.documentElement;
+    localStorage.setItem('gema_logueo_theme', darkMode ? 'dark' : 'light');
     if (darkMode) {
       root.classList.add('dark');
       root.classList.remove('light');
@@ -698,7 +704,7 @@ export default function App() {
   // estaba en una vista de edicion y existe un taladro guardado.
   // En la vista 'dashboard', NUNCA se auto-selecciona ningun taladro de fondo.
   useEffect(() => {
-    if (currentView === 'dashboard' || currentView === 'revision') return;
+    if (currentView === 'dashboard' || currentView === 'revision' || currentView === 'admin_usuarios') return;
     if (!activeTaladro && taladros.length > 0) {
       const savedTaladroName = localStorage.getItem('geolog_active_taladro_name');
       if (savedTaladroName) {
@@ -1923,7 +1929,10 @@ export default function App() {
         <div className={`flex-1 ${currentView === 'revision' ? 'p-0' : 'p-6'} relative flex flex-col overflow-hidden`}>
 
           {/* 1. Dashboard Principal (Solo se muestra en 'dashboard' o si no hay taladro activo y no es 'revision') */}
-          {((!activeTaladro && currentView !== 'revision') || currentView === 'dashboard') && (
+          {currentView === 'admin_usuarios' && canManage && (
+            <div className="flex-1 overflow-auto"><AdminUsersView /></div>
+          )}
+          {currentView !== 'admin_usuarios' && ((!activeTaladro && currentView !== 'revision') || currentView === 'dashboard') && (
             <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
               <MainDashboard
                 taladros={paginatedTaladros}
@@ -2146,7 +2155,7 @@ export default function App() {
         </div>
 
         {/* Floating validation QA/QC panel (handles its own positioning left/right) — hidden on Carga para Revisión */}
-        {activeTaladro && currentView !== 'revision' && (
+        {activeTaladro && currentView !== 'revision' && currentView !== 'admin_usuarios' && (
           <ValidationPanel
             alerts={activeAlerts}
             onFocusField={handleFocusField}

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, Date, DateTime, Numeric
+from sqlalchemy import ForeignKeyConstraint, UniqueConstraint, func, Column, Integer, Float, String, ForeignKey, Boolean, Date, DateTime, Numeric
 from sqlalchemy.orm import relationship
 from sqlalchemy.ext.declarative import declarative_base
 
@@ -344,3 +344,59 @@ class EnsayoPLT(Base):
     FactorCorr = Column(Numeric(7, 4), nullable=True)
     TipoLitologico = Column(String(20), nullable=True)
     EjecutadoPor = Column(String(15), nullable=True)
+
+class Sistema(Base):
+    __tablename__ = "Sistemas"
+    __table_args__ = {"schema": "auth"}
+
+    sistema_id = Column("SistemaID", Integer, primary_key=True)
+    codigo = Column("Codigo", String(50), nullable=False, unique=True)
+    nombre = Column("Nombre", String(100), nullable=False)
+    estado = Column("Estado", String(1), nullable=False)
+
+
+class Role(Base):
+    __tablename__ = "Roles"
+    __table_args__ = (
+        UniqueConstraint("SistemaID", "Nombre"),
+        UniqueConstraint("SistemaID", "RolID"),
+        {"schema": "auth"},
+    )
+
+    sistema_id = Column("SistemaID", Integer, ForeignKey("auth.Sistemas.SistemaID"), nullable=False)
+    protegido = Column("EsProtegido", Boolean, nullable=False, default=False)
+    rol_id = Column("RolID", Integer, primary_key=True)
+    nombre = Column("Nombre", String(50), nullable=False)
+    descripcion = Column("Descripcion", String(200), nullable=True)
+    estado = Column("Estado", String(1), nullable=False, default="A")
+
+    usuarios = relationship("Usuario", back_populates="rol")
+
+
+class Usuario(Base):
+    __tablename__ = "Usuarios"
+    __table_args__ = (
+        UniqueConstraint("SistemaID", "Email"),
+        ForeignKeyConstraint(["SistemaID", "RolID"], ["auth.Roles.SistemaID", "auth.Roles.RolID"]),
+        {"schema": "auth"},
+    )
+
+    sistema_id = Column("SistemaID", Integer, nullable=False)
+    protegido = Column("EsProtegido", Boolean, nullable=False, default=False)
+    version_seguridad = Column("VersionSeguridad", Integer, nullable=False, default=0)
+    usuario_id = Column("UsuarioID", Integer, primary_key=True)
+    usuario = Column("Usuario", String(50), nullable=False, unique=True)
+    email = Column("Email", String(200), nullable=False)
+    contrasena_hash = Column("ContrasenaHash", String(255), nullable=False)
+    nombre_completo = Column("NombreCompleto", String(150), nullable=True)
+    rol_id = Column("RolID", Integer, nullable=False)
+    geotecnico_id = Column("GeotecnicoID", Integer, ForeignKey("dbo.Geotecnicos.GeotecnicoID"), nullable=True)
+    estado = Column("Estado", String(1), nullable=False, default="A")
+    ultimo_acceso = Column("UltimoAcceso", DateTime, nullable=True)
+    fecha_registro = Column("FechaRegistro", DateTime, nullable=False, default=func.getdate())
+    usuario_registro = Column("UsuarioRegistro", String(100), nullable=True)
+    fecha_modificacion = Column("FechaModificacion", DateTime, nullable=True)
+    usuario_modificacion = Column("UsuarioModificacion", String(100), nullable=True)
+
+    rol = relationship("Role", back_populates="usuarios")
+    geotecnico = relationship("Geotecnico")

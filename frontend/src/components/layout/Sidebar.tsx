@@ -1,3 +1,7 @@
+import { createPortal } from 'react-dom';
+import { useState } from 'react';
+import { canManageUsers, useAuth } from '../../auth/AuthContext';
+import { ChangePasswordModal } from '../modals/ChangePasswordModal';
 import {
   Home,
   MapPin,
@@ -12,7 +16,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
-  ChevronRight
+  ChevronRight, Key, LogOut, ShieldAlert
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -35,6 +39,9 @@ export default function Sidebar({
   activeTaladroObj,
   hasUnsavedChanges = false,
 }: SidebarProps) {
+  const { user, logout } = useAuth();
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   // Mantener 100% de los nombres de secciones y categorías originales
   const menuItems = [
     { id: 'dashboard', label: 'Home / Dashboard', icon: Home, category: 'GENERAL' },
@@ -47,6 +54,7 @@ export default function Sidebar({
     { id: 'reports_pdf', label: 'Reportes PDF', icon: FileText, category: 'REPORTES' },
     { id: 'reports_plt', label: 'Ensayos PLT', icon: BarChart2, category: 'ENSAYOS' },
     { id: 'revision', label: 'Carga para Revisión', icon: ShieldCheck, category: 'REVISION GENERAL' },
+    ...(canManageUsers(user) ? [{ id: 'admin_usuarios', label: 'Usuarios', icon: ShieldCheck, category: 'CONFIGURACIÓN' }] : []),
     { id: 'config', label: 'Parámetros del Sistema', icon: Settings, category: 'CONFIGURACIÓN' },
   ];
 
@@ -214,10 +222,93 @@ export default function Sidebar({
         })}
       </nav>
 
+          {/* User Profile & Logout Footer */}
+          {user && (
+            <div className="p-3 mx-3 mb-2 rounded-xl bg-navy-900/90 border border-navy-800 space-y-2.5 shadow-inner">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold text-xs shrink-0">
+                  {user.usuario.substring(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-100 truncate leading-tight">{user.usuario}</p>
+                  <p className="text-[10px] text-cyan-400 font-extrabold uppercase tracking-wider truncate leading-tight">{user.rol_nombre}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setShowPassword(true)}
+                  className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 text-[11px] font-bold transition-all active:scale-95 shadow-sm"
+                  title="Cambiar Mi Contraseña"
+                >
+                  <Key size={13} />
+                  <span>Contraseña</span>
+                </button>
+
+                <button
+                  onClick={() => setShowLogoutModal(true)}
+                  className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[11px] font-bold transition-all active:scale-95 shadow-sm"
+                  title="Cerrar Sesión del Sistema"
+                >
+                  <LogOut size={13} />
+                  <span>Salir</span>
+                </button>
+              </div>
+            </div>
+          )}
+
       {/* Footer */}
       <div className="p-3 border-t border-navy-800 text-[10px] text-slate-500 text-center font-medium bg-navy-950">
         LGG-2026 GEMA &copy; 2026
       </div>
+
+      {(showLogoutModal || showPassword) && createPortal(
+        <>
+          {/* Modal Confirmación de Cerrar Sesión */}
+          {showLogoutModal && (
+            <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="fixed inset-0 bg-[#02040a]/80 backdrop-blur-md flex justify-center items-center p-4 z-[100] animate-fade-in font-sans select-none">
+              <div className="bg-navy-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4 text-center">
+                <div className="w-12 h-12 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-2xl flex items-center justify-center mx-auto">
+                  <ShieldAlert className="w-6 h-6 text-rose-400" />
+                </div>
+
+                <h3 id="logout-title" className="text-base font-bold text-slate-100 uppercase tracking-wide">
+                  ¿Cerrar Sesión?
+                </h3>
+
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  ¿Está seguro de que desea salir de GEMA-Logueo? Se cerrará la sesión del usuario{' '}
+                  <span className="font-bold text-cyan-400">{user?.usuario}</span>.
+                </p>
+
+                <div className="flex justify-center gap-3 pt-4 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowLogoutModal(false)}
+                    className="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-750 transition-all"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowLogoutModal(false);
+                      logout();
+                    }}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-rose-600/20 uppercase tracking-wider transition-all flex items-center gap-2"
+                  >
+                    <LogOut size={14} />
+                    <span>Confirmar Cerrar Sesión</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showPassword && <ChangePasswordModal isOpen onClose={() => setShowPassword(false)} />}
+        </>,
+        document.body,
+      )}
     </aside>
   );
 }

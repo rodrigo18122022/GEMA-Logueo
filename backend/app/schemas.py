@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
+from datetime import datetime
+from pydantic import AfterValidator, BaseModel, Field
+from typing import Annotated, List, Optional, Dict, Any
 
 class SurveySchema(BaseModel):
     id: Optional[int] = None          # SurveyID (para UPSERT: UPDATE vs INSERT)
@@ -127,3 +128,75 @@ class TaladroSchema(BaseModel):
     discontinuidades: List[DiscontinuidadSchema] = []
     ensayos_plt: List[EnsayoPltSchema] = []
 
+
+class LoginSchema(BaseModel):
+    username_or_email: str
+    password: str
+
+
+class RoleOutSchema(BaseModel):
+    rol_id: int
+    nombre: str
+    descripcion: Optional[str] = None
+    estado: str
+
+    class Config:
+        from_attributes = True
+
+
+class UserOutSchema(BaseModel):
+    usuario_id: int
+    usuario: str
+    email: str
+    nombre_completo: Optional[str] = None
+    rol_id: int
+    rol_nombre: str
+    geotecnico_id: Optional[int] = None
+    estado: str
+    ultimo_acceso: Optional[datetime] = None
+    fecha_registro: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class TokenResponseSchema(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOutSchema
+
+
+def validate_bcrypt_length(value: str) -> str:
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("La contraseña supera el máximo de 72 bytes de bcrypt.")
+    return value
+
+
+NewPassword = Annotated[str, AfterValidator(validate_bcrypt_length)]
+
+
+class UserCreateSchema(BaseModel):
+    usuario: str
+    email: str
+    password: NewPassword
+    nombre_completo: Optional[str] = None
+    rol_id: int
+    geotecnico_id: Optional[int] = None
+
+
+class UserUpdateSchema(BaseModel):
+    usuario: Optional[str] = None
+    nombre_completo: Optional[str] = None
+    email: Optional[str] = None
+    rol_id: Optional[int] = None
+    geotecnico_id: Optional[int] = None
+    password: Optional[NewPassword] = None
+
+
+class UserStatusSchema(BaseModel):
+    estado: str  # 'A', 'I', '*'
+
+
+class ChangePasswordSchema(BaseModel):
+    old_password: str
+    new_password: NewPassword

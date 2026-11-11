@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth.router import router as auth_router
+from app.routers.admin import router as admin_router
 from app.routers import taladros, catalogs, calculations, auditoria, auditoria_plt
 
 app = FastAPI(
@@ -19,6 +21,8 @@ app.add_middleware(
 )
 
 # Incluir los sub-routers de la aplicación
+app.include_router(auth_router, prefix="/api/auth", tags=["Autenticación"])
+app.include_router(admin_router, prefix="/api/admin", tags=["Administración"])
 app.include_router(taladros.router)
 app.include_router(catalogs.router)
 app.include_router(calculations.router)

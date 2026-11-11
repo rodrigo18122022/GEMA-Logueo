@@ -1,0 +1,160 @@
+import React, { useEffect, useState } from 'react';
+import { useAuth } from './AuthContext';
+import { Eye, EyeOff, Loader2, Lock, Sun, Moon } from 'lucide-react';
+
+export const LoginPage: React.FC = () => {
+  const { login, checking } = useAuth();
+  const [usernameOrEmail, setUsernameOrEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('gema_logueo_theme') !== 'light');
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", darkMode);
+    document.documentElement.classList.toggle("light", !darkMode);
+  }, [darkMode]);
+
+  const handleToggleTheme = () => {
+    localStorage.setItem('gema_logueo_theme', darkMode ? 'light' : 'dark');
+    setDarkMode(!darkMode);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!usernameOrEmail.trim() || !password.trim()) {
+      setError('Por favor ingrese su usuario o correo y contraseña.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await login({
+        username_or_email: usernameOrEmail.trim(),
+        password: password
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Credenciales inválidas. Verifique sus datos.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className={`${darkMode ? 'dark' : 'light'} min-h-screen bg-navy-950 text-slate-100 flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden font-sans select-none`}>
+      {/* Botón flotante para cambiar de tema (claro/oscuro) */}
+      <button
+        onClick={handleToggleTheme}
+        className="absolute top-4 right-4 z-20 p-2.5 rounded-xl bg-navy-900/80 border border-slate-800 text-slate-300 hover:text-slate-100 hover:border-cyan-500/50 transition-all shadow-lg active:scale-95"
+        title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+      >
+        {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
+
+      {/* Ambient glow background */}
+      <div className="absolute -top-40 -left-40 w-96 h-96 bg-cyan-600/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+
+      <div className="w-full max-w-md bg-navy-900/90 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl p-8 z-10">
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 mb-4 shadow-lg shadow-cyan-500/5">
+            <Lock className="w-7 h-7 text-cyan-400" />
+          </div>
+          <h1 className="text-xl font-black tracking-widest bg-gradient-to-r from-cyan-500 via-blue-500 to-cyan-600 bg-clip-text text-transparent uppercase">
+            LOGUEO 2026
+          </h1>
+          <p className="text-xs text-cyan-500 font-extrabold uppercase tracking-widest mt-1">
+            Logueo Geotécnico & Control de Acceso
+          </p>
+        </div>
+
+        {/* Verificación de la sesión guardada */}
+        {checking ? (
+          <div role="status" className="py-8 text-center space-y-4">
+            <Loader2 className="w-8 h-8 text-cyan-500 animate-spin mx-auto" />
+            <p className="text-xs font-bold text-slate-200 uppercase tracking-wider">Verificando sesión…</p>
+          </div>
+        ) : (
+          <>
+            {error && (
+              <div className="mb-6 p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl flex items-start gap-3 text-rose-600 text-xs font-semibold animate-fade-in">
+                <svg className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div>
+                <label htmlFor="logueo-identifier" className="block text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">
+                  Usuario o Correo Electrónico <span className="text-rose-500 font-bold ml-0.5">*</span>
+                </label>
+                <input
+                  id="logueo-identifier" autoComplete="username" type="text"
+                  value={usernameOrEmail}
+                  onChange={(e) => setUsernameOrEmail(e.target.value)}
+                  placeholder="ej: ADMIN_LOGUEO o usuario@gema.com"
+                  disabled={loading}
+                  className="w-full bg-navy-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all text-xs font-medium"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label htmlFor="logueo-password" className="block text-[11px] font-black uppercase tracking-wider text-slate-400">
+                    Contraseña <span className="text-rose-500 font-bold ml-0.5">*</span>
+                  </label>
+                </div>
+                <div className="relative">
+                  <input
+                    id="logueo-password" autoComplete="current-password" type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    disabled={loading}
+                    className="w-full bg-navy-950 border border-slate-800 rounded-xl pl-4 pr-11 py-3 text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all text-xs font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    disabled={loading}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-200 transition-colors"
+                    title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full mt-2 py-3.5 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold rounded-xl shadow-lg shadow-cyan-600/20 hover:shadow-cyan-600/30 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all disabled:opacity-50 flex justify-center items-center gap-2 text-xs uppercase tracking-wider"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="animate-spin h-4 w-4 text-white" />
+                    <span>Autenticando...</span>
+                  </>
+                ) : (
+                  <span>Iniciar Sesión</span>
+                )}
+              </button>
+            </form>
+          </>
+        )}
+
+        <div className="mt-8 pt-6 border-t border-slate-800 text-center">
+          <p className="text-[10px] text-slate-500 font-black uppercase tracking-wider">
+            LGG-2026 GEMA &copy; 2026
+          </p>
+        </div>
+      </div>
+
+    </div>
+  );
+};
